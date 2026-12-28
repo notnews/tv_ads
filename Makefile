@@ -17,9 +17,10 @@ test:
 
 ci-docker:
 	@for version in 3.12 3.13; do \
-	  COPYFILE_DISABLE=1 tar --exclude=._* --exclude=__pycache__ --exclude=.git --exclude=.venv --exclude=data -cf - . | \
+	  COPYFILE_DISABLE=1 tar --exclude='._*' --exclude=__pycache__ -cf - \
+	    .flake8 LICENSE README.md pyproject.toml uv.lock src scripts tests | \
 	  docker run --rm -i python:$$version-slim sh -ec 'mkdir /work; tar -xf - -C /work; cd /work; pip install -q uv; \
-	    uv sync --frozen --group dev; uv run black --check .; uv run isort --check-only .; uv run flake8 src tests scripts; \
+	    uv sync --frozen --group dev; uv run python --version; uv run black --check .; uv run isort --check-only .; uv run flake8 src tests scripts; \
 	    uv run pytest -q' || exit $$?; \
 	done
 
