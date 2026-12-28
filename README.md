@@ -43,17 +43,18 @@ see the validation section for how well the catalog does on pages it has never s
 `start_second` and `end_second` (seconds from the recording start, interpolated within the minute), `label`,
 `spot`, `repeat_share` and `text`. `ad_free.jsonl` has one `{identifier, aired, text}` record per item.
 
-**What the catalog knows.** It holds only spots that aired, captioned, at least twice in the corpus it was
-built from: 2010–2021 ABC, CBS and NBC evening newscasts, mostly from the San Francisco stations. Local spots,
-spots from other channels and spots from other years are not in it. For those, build an index from your own
-pages. The catalog is then used alongside it, with each n-gram taking the higher of the two counts:
+**What the catalog knows.** The catalog comes from 2010–2021 ABC, CBS and NBC evening newscasts,
+mostly from the San Francisco stations. Automatic catalog entries require captions on at least two distinct
+dates. The two breaks added from hand labels each record one date. For spots outside this sample,
+build an index from your own pages. The catalog is then used alongside it, with each n-gram taking
+the higher of the two counts:
 
 ```bash
 uv run tv-ads index my_pages/ --out my_index.npz
 uv run tv-ads flag my_pages/ --index my_index.npz --out flagged            # your index + the catalog
 uv run tv-ads flag my_pages/ --index my_index.npz --no-catalogue --out x   # your index only
-uv run tv-ads catalog build my_pages/ --out my_spots.csv.gz              # a catalog of your own
-uv run tv-ads catalog add --gold gold.csv --catalogue my_spots.csv.gz --pages my_pages/ --out my_spots.csv.gz
+uv run tv-ads catalogue build my_pages/ --out my_spots.csv.gz              # a catalog of your own
+uv run tv-ads catalogue add --gold gold.csv --catalogue my_spots.csv.gz --pages my_pages/ --out my_spots.csv.gz
 ```
 
 `catalogue add` folds hand-labelled commercials into a catalogue. The gold file has the columns `identifier`,
@@ -87,7 +88,7 @@ captions that also appears on *other air dates* is very likely an ad or a networ
    hand-offs and sound bites replayed on another night. It is kept in the ad-free text, because it is part of
    the program.
 
-**The catalog.** `tv-ads catalog build` runs steps 1–4 over a corpus and groups the `ad` sentences into
+**The catalog.** `tv-ads catalogue build` runs steps 1–4 over a corpus and groups the `ad` sentences into
 spots.
 - A *line* is the token string of one `ad` sentence. A line is kept when it aired on two or more dates and at
   least half its occurrences were inside ad runs. The second rule drops a reporter's sign-off that sometimes
@@ -100,12 +101,13 @@ spots.
   its first and last air date, its networks, its `source` and the gold `windows` it came from.
 
 `source` is `auto` (detected), `human` (from hand labels) or `both`:
-- An auto spot with at least half its *n*-grams inside a hand-labelled break becomes `both`.
-- A hand-labelled break is added as a `human` spot unless auto spots already cover 90% of it.
-- Human and `both` spots count as 1,000 airings, so they match under any `min_dates`.
+- An auto spot becomes `both` when a hand-labeled break contains at least half its distinct *n*-grams.
+- A hand-labeled break becomes a `human` spot unless existing spots cover at least 90% of its distinct
+  *n*-grams. A break with no *n*-grams is kept.
 
-At load time, the spots' text is hashed into an *n*-gram index whose counts are the airings. That index is
-then used like any other.
+At load time, each `auto` spot gets a matching weight equal to its recorded airings. For `human` and
+`both` spots the weight is at least 1,000. This leaves the recorded airings unchanged. When spots
+share an *n*-gram, the index uses the highest weight.
 
 The packaged file `src/tv_ads/data/spots.csv.gz` is 791 KB, built from the 4,818 pages present on 2026-10-30
 (mostly ABC; it will be rebuilt when the fetch completes) plus the hand labels so far. It holds 9,599 spots:
@@ -183,8 +185,9 @@ Vanderbilt records Nashville, and most sampled captions come from the San Franci
 airing. Expect the reference to be off by 10–30 s at every boundary, and occasionally by a minute or more.
 
 **Split.** Within each network-year, air dates are put in hash order and alternate between validation and
-test. Every network-year, however small, is therefore split in half. Validation days choose the offsets, the
-*n*-gram size (5, 8 or 12) and the thresholds (a 504-cell grid). The objective is the **macro F1: the mean of
+test. With an odd number of dates, validation gets the extra date. A lone date goes to validation.
+Validation days choose the offsets, the *n*-gram size (5, 8 or 12) and the thresholds (a 504-cell grid).
+The objective is the **macro F1: the mean of
 the ABC, CBS and NBC F1s**, so ABC's larger share of words does not decide the setting. The index itself uses
 no labels, so it is built from all pages. The catalogue-only check builds both its index and its catalog
 from validation days alone.
@@ -319,8 +322,8 @@ site's TLS certificate has expired, and verification was not bypassed.
 make lint      # black (line length 120), isort (black profile), flake8
 make test      # pytest; fixtures in tests/fixtures with provenance.json
 make validate  # export Vanderbilt rows if needed, tune on validation days, score test days -> data/validate
-uv run tv-ads catalog build ../notwork_news/data/derived/captions/html --out data/spots_auto.csv.gz
-uv run tv-ads catalog add --gold gold.csv --catalogue data/spots_auto.csv.gz --pages ../notwork_news/data/derived/captions/html --out src/tv_ads/data/spots.csv.gz
+uv run tv-ads catalogue build ../notwork_news/data/derived/captions/html --out data/spots_auto.csv.gz
+uv run tv-ads catalogue add --gold gold.csv --catalogue data/spots_auto.csv.gz --pages ../notwork_news/data/derived/captions/html --out src/tv_ads/data/spots.csv.gz
 ```
 
 ## License

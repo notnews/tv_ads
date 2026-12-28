@@ -32,10 +32,10 @@ def _rank_key(aired: date) -> bytes:
 
 
 def assign_splits(items: list[Item]) -> dict[str, str]:
-    """Split each network-year in half by air date: ``validation`` or ``test`` for every item.
+    """Assign dated items to validation or test by network and air date.
 
     Within a (network, year) stratum the distinct air dates are ordered by a hash of the date and alternate
-    between the halves, so every stratum, however small, lands on both sides in equal measure.
+    starting with validation, which gets the extra date when the count is odd.
     """
     strata: dict[tuple[str, int], set[date]] = {}
     for item in items:

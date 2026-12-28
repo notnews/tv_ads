@@ -168,11 +168,10 @@ def auto_only(spots: pd.DataFrame) -> pd.DataFrame:
 
 
 def catalogue_index(spots: pd.DataFrame, n: int, vocabulary: Vocabulary | None = None) -> RepetitionIndex:
-    """An index whose n-grams are those of the spots' text, each counted as its spot's airings.
+    """Index each n-gram by the highest matching weight among spots containing it.
 
-    Spots a person labeled (``human`` or ``both``) count as :data:`HUMAN_DATES` airings, so they match under
-    any ``min_dates``. Where spots share an n-gram the most-aired spot wins. The index names no items, so a
-    page is never discounted for being one of the airings the catalog was built from.
+    The weight is the recorded airings with a floor of :data:`HUMAN_DATES` for ``human`` and ``both`` spots.
+    The index names no items, so a page is never discounted for being in the original sample.
     """
     vocabulary = vocabulary or Vocabulary()
     parts = []
